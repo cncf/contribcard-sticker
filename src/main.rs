@@ -1,6 +1,7 @@
 #![warn(clippy::all, clippy::pedantic)]
 
 use anyhow::Result;
+use askama::Template;
 use axum::{
     Router,
     extract::Path,
@@ -8,8 +9,8 @@ use axum::{
     response::IntoResponse,
     routing::get,
 };
+use qrcode::render::svg;
 use resvg::tiny_skia;
-use std::fs;
 use std::sync::Arc;
 use usvg::{Options, Tree, fontdb};
 
@@ -19,6 +20,13 @@ thread_local! {
         db.load_system_fonts();
         Arc::new(db)
     }
+}
+
+#[derive(Debug, Clone, Template)]
+#[template(path = "sticker.svg")]
+struct Sticker<'a> {
+    username: &'a str,
+    qrcode: &'a str,
 }
 
 #[tokio::main]
@@ -33,14 +41,14 @@ async fn main() -> Result<()> {
 }
 
 async fn generate_sticker(Path(username): Path<String>) -> Result<impl IntoResponse, StatusCode> {
-    let svg_data = {
-        let template_path = "templates/sticker.svg";
-        let template = fs::read_to_string(template_path).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        template.replace(
-            r#"<text x="0" y="0" class="name">username</text>"#,
-            &format!(r#"<text x="0" y="0" class="name">{username}</text>"#),
-        )
+    let qrcode = generate_qr(&username).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let sticker = Sticker {
+        username: &username,
+        qrcode: &qrcode,
     };
+
+    let svg_data = sticker.render().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     let tree = FONT_DB
         .with(|db| {
@@ -63,4 +71,21 @@ async fn generate_sticker(Path(username): Path<String>) -> Result<impl IntoRespo
     let png_data = pixmap.encode_png().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok((StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], png_data))
+}
+
+fn generate_qr(username: &String) -> Result<String> {
+    let url = format!("https://contribcard.cncf.io/{username}");
+    let code = qrcode::QrCode::new(url.as_bytes())?;
+    let svg = code
+        .render()
+        .min_dimensions(250, 250)
+        .dark_color(svg::Color("#000000"))
+        .light_color(svg::Color("#ffffff"))
+        .build();
+
+    let svg = svg
+        .strip_prefix("<?xml version=\"1.0\" standalone=\"yes\"?>")
+        .unwrap_or(&svg);
+
+    Ok(svg.to_string())
 }
