@@ -36,6 +36,8 @@ const closeModal = () => {
 const showError = (message) => {
   searchError.textContent = message;
   searchError.classList.add('is-visible');
+  usernameInput.value = '';
+  document.activeElement.blur();
 };
 
 const clearError = () => {
@@ -63,6 +65,10 @@ usernameInput.addEventListener('keydown', (event) => {
     .catch((error) => {
       showError(error && error.message ? error.message : 'Something went wrong.');
     });
+});
+
+usernameInput.addEventListener('focus', () => {
+  clearError();
 });
 
 closeModalButton.addEventListener('click', closeModal);

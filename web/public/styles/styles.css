@@ -9,6 +9,8 @@
   --color-2: #80C2FF;
   --font-color: #212529;
   --bg-color: #303030;
+  --color-red-50: #fef2f2;
+  --color-red-800: #991b1b;
 }
 
 *,
@@ -197,10 +199,14 @@ button:not(:disabled),
   white-space: nowrap;
 }
 
+.transition-all {
+  transition: all 0.2s ease-in-out;
+}
+
 .wrapper {
   max-width: 400px;
   width: calc(100% - 40px);
-  height: 300px;
+  height: 350px;
   max-height: calc(100% - 40px);
 }
 
@@ -275,10 +281,15 @@ button:not(:disabled),
 
 .errorMessage {
   display: none;
-  color: #d92c2c;
+  position: absolute;
+  color: var(--color-red-800);
+  background-color: var(--color-red-50);
+  padding: 0.5rem;
+  border-radius: 8px;
   font-size: 0.75rem;
   text-align: center;
-  margin-top: 0.5rem;
+  margin-top: 1rem;
+  width: 100%;
 }
 
 .errorMessage.is-visible {
@@ -346,7 +357,7 @@ button:not(:disabled),
 
 .modalClose:hover,
 .modalClose:focus-visible {
-  color: var(--color-1);
+  background: rgba(255, 255, 255, 0.65);
 }
 
 .modalAction {
@@ -401,7 +412,7 @@ button:not(:disabled),
   .wrapper {
     width: 520px;
     max-width: 90%;
-    height: 400px;
+    height: 450px;
     max-height: 90%;
   }
 
@@ -411,6 +422,11 @@ button:not(:disabled),
 
   .input {
     font-size: 1.25rem;
+  }
+
+  .errorMessage {
+    font-size: 0.85rem;
+    padding: 1rem 0.5rem;
   }
 }
 
@@ -427,7 +443,7 @@ button:not(:disabled),
   .wrapper {
     width: 600px;
     max-width: 90%;
-    height: 450px;
+    height: 550px;
     max-height: 90%;
   }
 
