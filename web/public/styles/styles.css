@@ -302,7 +302,7 @@ button:not(:disabled),
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: transparent;
+  background-color: rgba(0, 0, 0, 0.35);
   padding: clamp(1rem, 4vw, 3rem);
   opacity: 0;
   pointer-events: none;

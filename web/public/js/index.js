@@ -93,5 +93,6 @@ document.addEventListener('keydown', (event) => {
 });
 
 printButton.addEventListener('click', () => {
+  closeModal();
   printSticker(modalImage.src);
 });

@@ -5,7 +5,7 @@
   <title>CNCF Sticker</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
-    :root { --w: 288px; --h: 144px; }
+    :root { --w: 3in; --h: 1.5in; }
 
     /* On-screen preview */
     html, body { height: 100%; margin: 0; }
@@ -31,7 +31,7 @@
 
     /* Print: fill the page, no margins */
     @media print {
-      @page { margin: 0; }
+      @page { size: var(--w) var(--h); margin: 0; }
       html, body { margin: 0; padding: 0; height: auto; background: transparent; }
       body { display: block; }
       .label {
@@ -77,6 +77,7 @@
 
     // Start once DOM is ready (and image src set)
     window.addEventListener('load', () => triggerWhenImageReady(sticker));
+    window.addEventListener('afterprint', () => window.close());
   </script>
 </body>
 </html>
