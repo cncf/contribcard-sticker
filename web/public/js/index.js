@@ -27,6 +27,7 @@ const openModal = (data) => {
   modalImage.src = data.imageSrc;
   modal.classList.add('is-visible');
   modal.setAttribute('aria-hidden', 'false');
+  usernameInput.value = '';
 };
 
 const closeModal = () => {

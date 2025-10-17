@@ -342,8 +342,6 @@ button:not(:disabled),
   max-height: min(70vh, 900px);
   object-fit: contain;
   box-shadow: 0 30px 50px rgba(0, 0, 0, 0.45);
-  border: 6px solid var(--white);
-  background-color: var(--white);
 }
 
 .modalClose {
