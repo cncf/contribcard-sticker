@@ -4,6 +4,7 @@ const modal = document.getElementById('successModal');
 const modalImage = modal.querySelector('.modalImage');
 const closeModalButton = modal.querySelector('.modalClose');
 const printButton = modal.querySelector('.modalAction');
+let errorClearTimerId;
 
 const mockLookupUser = (username) =>
   new Promise((resolve, reject) => {
@@ -34,13 +35,19 @@ const closeModal = () => {
 };
 
 const showError = (message) => {
+  window.clearTimeout(errorClearTimerId);
   searchError.textContent = message;
   searchError.classList.add('is-visible');
   usernameInput.value = '';
   document.activeElement.blur();
+  errorClearTimerId = window.setTimeout(() => {
+    clearError();
+  }, 10000);
 };
 
 const clearError = () => {
+  window.clearTimeout(errorClearTimerId);
+  errorClearTimerId = undefined;
   searchError.textContent = '';
   searchError.classList.remove('is-visible');
 };
