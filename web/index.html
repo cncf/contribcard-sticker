@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="./public/styles/styles.css" />
+    <title>CNCF sticker</title>
+  </head>
+  <body>
+    <main class="d-flex flex-column align-items-center justify-content-center">
+      <div class="d-flex position-relative wrapper">
+        <div class="position-absolute decorator"></div>
+        <div class="d-flex flex-column overflow-auto w-100 bg-white content">
+          <div class="d-flex flex-column flex-grow-1 mx-3 mx-md-5">
+            <div class="d-flex flex-column flex-grow-1 position-relative align-items-center justify-content-center">
+                <div class="title">CNCF sticker</div>
+                <div class="mb-4 subtitle">Get the sticker for your first contribution</div>
+                <div class="position-relative">
+                  <div class="d-flex align-items-center overflow-hidden lh-base bg-white searchBar">
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      autocorrect="off"
+                      autocapitalize="none"
+                      placeholder="Search by username"
+                      class="flex-grow-1 ps-3 input"
+                    />
+                    <div class="searchIcon">
+                      <svg
+                        stroke="currentColor"
+                        fill="none"
+                        stroke-width="2"
+                        viewBox="0 0 24 24"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        height="1em"
+                        width="1em"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                      </svg>
+                    </div>
+                  </div>
+                    <div class="d-flex align-items-center justify-content-center mt-2 legend">
+                    Usernames are case sensitive, so enter them exactly as they appear on GitHub
+                  </div>
+                  <div class="errorMessage" id="searchError" role="alert" aria-live="polite"></div>
+                </div>
+              </div>
+            </div>
+        </div>
+      </div>
+    </main>
+    <div class="modalOverlay" id="successModal" aria-hidden="true">
+      <button type="button" class="modalClose" aria-label="Close modal">
+        <svg
+          stroke="currentColor"
+          fill="none"
+          stroke-width="2"
+          viewBox="0 0 24 24"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          height="1.5em"
+          width="1.5em"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <div class="modalContent" role="dialog" aria-modal="true">
+        <div class="modalBody">
+          <img
+            src="./public/images/sticker.svg"
+            alt="Sticker preview"
+            class="modalImage"
+          />
+          <button type="button" class="modalAction mt-2">
+            <span class="modalActionIcon" aria-hidden="true">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="1.25em"
+                height="1.25em"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M6 9V2h12v7"></path>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <path d="M6 14h12v8H6z"></path>
+              </svg>
+            </span>
+            Print
+          </button>
+        </div>
+      </div>
+    </div>
+    <script src="./public/js/index.js"></script>
+  </body>
+</html>
