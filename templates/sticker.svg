@@ -140,9 +140,9 @@ xmlns="http://www.w3.org/2000/svg">
   <g transform="translate(91 114)">
     <g transform="translate(0 0)">
       <text x="0" y="0" class="symbol">#</text>
-      <text x="11" y="0" class="content">1234ABC</text>
+      <text x="11" y="0" class="content">{{first_commit_sha}}</text>
       <text x="77" y="-1" class="symbol">@</text>
-      <text x="88" y="0" class="content">2015-07-21</text>
+      <text x="88" y="0" class="content">{{first_commit_date}}</text>
     </g>
   </g>
   <!-- End first commit -->
