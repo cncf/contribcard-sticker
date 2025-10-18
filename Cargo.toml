@@ -7,3 +7,15 @@ edition = "2024"
 rust-version = "1.89"
 
 [dependencies]
+anyhow = "1.0.98"
+askama = "0.12.1"
+askama_axum = "0.4.0"
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+fontdb = "0.16.0"
+qrcode = "0.14.1"
+reqwest = { version = "0.12", features = ["json"] }
+resvg = "0.45.1"
+serde = { version = "1.0", features = ["derive"] }
+tokio = { version = "1.45", features = ["full"] }
+usvg = "0.45.1"
