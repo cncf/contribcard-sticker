@@ -1,6 +1,9 @@
 #![warn(clippy::all, clippy::pedantic)]
 
-use std::sync::{Arc, LazyLock};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use anyhow::{Context, Result};
 use askama::Template;
@@ -63,6 +66,10 @@ async fn main() -> Result<()> {
         .with_line_number(true)
         .init();
 
+    // Load HTTP client and fonts before serving requests to avoid first-request latency.
+    LazyLock::force(&HTTP_CLIENT);
+    LazyLock::force(&FONT_DB);
+
     // Setup and run the web server
     let router = Router::new()
         .route("/", get(index))
@@ -115,11 +122,13 @@ async fn shutdown_signal() {
 // Handlers
 
 /// Handler for the root path, serving the embedded index page.
+#[tracing::instrument(skip_all)]
 async fn index() -> impl IntoResponse {
     static_asset(Uri::from_static("/static/index.html")).await
 }
 
 /// Static file handler for embedded assets.
+#[tracing::instrument(skip_all, fields(uri = %uri))]
 async fn static_asset(uri: Uri) -> impl IntoResponse {
     // Extract file path from URI
     let path = uri.path().trim_start_matches("/static/");
@@ -136,6 +145,7 @@ async fn static_asset(uri: Uri) -> impl IntoResponse {
 }
 
 /// Handler to generate the sticker PNG for a given username.
+#[tracing::instrument(skip_all, fields(username = %username))]
 async fn sticker(Path(username): Path<String>) -> Result<impl IntoResponse, StatusCode> {
     // Get user's first commit info from contribcard API
     let Some(first_commit) = get_first_commit(&username)
@@ -173,7 +183,7 @@ async fn sticker(Path(username): Path<String>) -> Result<impl IntoResponse, Stat
 async fn get_first_commit(username: &str) -> Result<Option<FirstCommit>> {
     // Fetch Contribcard data
     let url = format!("https://contribcard.cncf.io/data/{username}.json");
-    let resp = reqwest::get(&url).await?;
+    let resp = HTTP_CLIENT.get(&url).send().await?;
     if resp.status() != StatusCode::OK {
         return Ok(None);
     }
@@ -290,6 +300,14 @@ impl FirstCommit {
             .unwrap_or_default()
     }
 }
+
+/// HTTP client configured for Contribcard requests.
+static HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .expect("failed to build contribcard client")
+});
 
 /// Font database shared across requests.
 static FONT_DB: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
