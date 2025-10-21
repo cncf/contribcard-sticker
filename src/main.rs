@@ -1,6 +1,8 @@
 #![warn(clippy::all, clippy::pedantic)]
 
-use anyhow::Result;
+use std::sync::{Arc, LazyLock};
+
+use anyhow::{Context, Result};
 use askama::Template;
 use axum::{
     Router,
@@ -10,152 +12,211 @@ use axum::{
     routing::get,
 };
 use chrono::{DateTime, Utc};
+use clap::Parser;
 use qrcode::render::svg;
 use resvg::tiny_skia;
 use serde::Deserialize;
-use std::sync::Arc;
+use tokio::net::TcpListener;
+use tracing::{error, info};
+use tracing_subscriber::EnvFilter;
 use usvg::{Options, Tree, fontdb};
 
-thread_local! {
-    static FONT_DB: Arc<fontdb::Database> = {
-        let mut db = fontdb::Database::new();
-        db.load_system_fonts();
-        Arc::new(db)
-    }
+/// Font database shared across requests.
+static FONT_DB: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
+    let mut db = fontdb::Database::new();
+    db.load_system_fonts();
+    Arc::new(db)
+});
+
+/// Minimum QR code dimension (in px) that keeps the code legible on the sticker.
+const QR_CODE_MIN_DIMENSION_PX: u32 = 250;
+
+/// Default server listening address.
+const DEFAULT_SERVER_ADDR: &str = "0.0.0.0:9000";
+
+/// Scale factor chosen to hit the sticker's target print resolution.
+const STICKER_RENDER_SCALE: f32 = 3.125;
+
+/// Command-line arguments.
+#[derive(Debug, Parser)]
+struct Cli {
+    /// Address the server listens on.
+    #[arg(long = "listen-addr", default_value = DEFAULT_SERVER_ADDR)]
+    listen_addr: String,
 }
 
+/// Contribcard API response data.
+#[derive(Debug, Deserialize)]
+struct ContribcardData {
+    first_commit: Option<FirstCommit>,
+}
+
+/// Information about the user's first commit
 #[derive(Debug, Deserialize)]
 struct FirstCommit {
-    first_commit: Option<FirstCommitInfo>,
-}
-
-#[derive(Debug, Deserialize)]
-struct FirstCommitInfo {
-    ts: i64,
     sha: Option<String>,
+    ts: i64,
 }
 
+/// Sticker SVG template.
 #[derive(Debug, Clone, Template)]
 #[template(path = "sticker.svg")]
 struct Sticker<'a> {
+    first_commit: &'a FirstCommit,
+    qr_code: &'a str,
     username: &'a str,
-    qrcode: &'a str,
-    first_commit_date: &'a str,
-    first_commit_sha: &'a str,
 }
 
+impl FirstCommit {
+    /// Format the commit timestamp as YYYY-MM-DD for sticker output.
+    fn formatted_date(&self) -> String {
+        DateTime::<Utc>::from_timestamp(self.ts, 0)
+            .map(|datetime| datetime.format("%Y-%m-%d").to_string())
+            .unwrap_or_default()
+    }
+
+    /// Return the seven-character prefix of the commit SHA, if any.
+    fn short_sha(&self) -> String {
+        self.sha
+            .as_deref()
+            .map(|value| value.chars().take(7).collect())
+            .unwrap_or_default()
+    }
+}
+
+/// Main entry point for the service.
 #[tokio::main]
 async fn main() -> Result<()> {
-    let app = Router::new().route("/{username}", get(generate_sticker));
+    // Parse command-line arguments
+    let cli = Cli::parse();
 
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
-    println!("listening on {}", listener.local_addr().unwrap());
-    axum::serve(listener, app).await.unwrap();
+    // Setup logging
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| format!("{}=debug", env!("CARGO_CRATE_NAME")).into()),
+        )
+        .with_file(true)
+        .with_line_number(true)
+        .init();
+
+    // Setup and run the web server
+    let router = Router::new().route("/{username}", get(generate_sticker));
+    let listener = TcpListener::bind(&cli.listen_addr).await?;
+    info!("server started · listening on: {}", cli.listen_addr);
+    axum::serve(listener, router).await?;
 
     Ok(())
 }
 
+/// Handler to generate the sticker PNG for a given username.
 async fn generate_sticker(Path(username): Path<String>) -> Result<impl IntoResponse, StatusCode> {
-    let qrcode = generate_qr(&username).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let (first_commit_date, first_commit_sha) = if let Some(info) = get_first_commit_info(&username)
+    // Get user's first commit info from contribcard API
+    let Some(first_commit) = get_first_commit(&username)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-    {
-        info
-    } else {
+        .map_err(|e| internal_error(e, "failed to fetch first commit data"))?
+    else {
         return Err(StatusCode::NOT_FOUND);
     };
 
+    // Generate QR code with link to user's Contribcard page
+    let qr_code = generate_qr_code(&username).map_err(|e| internal_error(e, "failed to generate qr code"))?;
+
+    // Render sticker SVG
     let sticker = Sticker {
+        first_commit: &first_commit,
+        qr_code: &qr_code,
         username: &username,
-        qrcode: &qrcode,
-        first_commit_date: &first_commit_date,
-        first_commit_sha: &first_commit_sha,
     };
+    let sticker_svg = sticker
+        .render()
+        .map_err(|e| internal_error(e, "failed to render sticker svg"))?;
 
-    let svg_data = sticker.render().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    // Convert sticker SVG to PNG
+    let sticker_png =
+        render_png_from_svg(&sticker_svg).map_err(|e| internal_error(e, "failed to render sticker png"))?;
 
-    let tree = FONT_DB
-        .with(|db| {
-            let opt = Options {
-                fontdb: db.clone(),
-                ..Options::default()
-            };
-            Tree::from_data(svg_data.as_bytes(), &opt)
-        })
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let scale = 3.125;
-    let pixmap_size = tree
-        .size()
-        .to_int_size()
-        .scale_by(scale)
-        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let mut pixmap = tiny_skia::Pixmap::new(pixmap_size.width(), pixmap_size.height())
-        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let render_transform = tiny_skia::Transform::from_scale(scale, scale);
-    resvg::render(&tree, render_transform, &mut pixmap.as_mut());
-
-    let png_data = pixmap.encode_png().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    Ok((StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], png_data))
+    Ok((StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], sticker_png))
 }
 
-fn generate_qr(username: &String) -> Result<String> {
+/// Fetch the first commit information for a given username from the
+/// contribcard API.
+async fn get_first_commit(username: &str) -> Result<Option<FirstCommit>> {
+    // Fetch Contribcard data
+    let url = format!("https://contribcard.cncf.io/data/{username}.json");
+    let resp = reqwest::get(&url).await?;
+    if resp.status() != StatusCode::OK {
+        return Ok(None);
+    }
+
+    // Extract first commit from Contribcard data
+    let Ok(contribcard_data) = resp.json::<ContribcardData>().await else {
+        return Ok(None);
+    };
+    let Some(first_commit) = contribcard_data.first_commit else {
+        return Ok(None);
+    };
+
+    // Validate first commit data
+    if first_commit.ts <= 0 || DateTime::<Utc>::from_timestamp(first_commit.ts, 0).is_none() {
+        return Ok(None);
+    }
+
+    Ok(Some(first_commit))
+}
+
+/// Generate a QR code in SVG format that includes a link to the user's
+/// Contribcard page.
+fn generate_qr_code(username: &str) -> Result<String> {
+    // Generate QR code SVG
     let url = format!("https://contribcard.cncf.io/{username}");
     let code = qrcode::QrCode::new(url.as_bytes())?;
     let svg = code
         .render()
-        .min_dimensions(250, 250)
+        .min_dimensions(QR_CODE_MIN_DIMENSION_PX, QR_CODE_MIN_DIMENSION_PX)
         .dark_color(svg::Color("#000000"))
         .light_color(svg::Color("#ffffff"))
         .build();
 
+    // Remove XML declaration for cleaner embedding
     let svg = svg
         .strip_prefix("<?xml version=\"1.0\" standalone=\"yes\"?>")
-        .unwrap_or(&svg);
+        .unwrap_or(&svg)
+        .to_string();
 
-    Ok(svg.to_string())
+    Ok(svg)
 }
 
-async fn get_first_commit_info(username: &str) -> Result<Option<(String, String)>> {
-    let url = format!("https://contribcard.cncf.io/data/{username}.json");
-    let resp = reqwest::get(&url).await?;
-
-    if resp.status() != 200 {
-        return Ok(None);
-    }
-
-    let info = match resp.json::<FirstCommit>().await {
-        Ok(info) => info,
-        Err(_) => {
-            return Ok(None);
-        }
+/// Render sticker SVG into PNG.
+fn render_png_from_svg(svg_data: &str) -> Result<Vec<u8>> {
+    // Parse the SVG into a render tree
+    let opt = Options {
+        fontdb: FONT_DB.clone(),
+        ..Options::default()
     };
+    let tree = Tree::from_data(svg_data.as_bytes(), &opt)?;
 
-    let commit_info = if let Some(info) = info.first_commit {
-        info
-    } else {
-        return Ok(None);
-    };
+    // Compute a scaled output size that preserves SVG layout fidelity
+    let pixmap_size = tree
+        .size()
+        .to_int_size()
+        .scale_by(STICKER_RENDER_SCALE)
+        .context("failed to scale pixmap size")?;
 
-    if commit_info.ts == 0 {
-        return Ok(None);
-    }
+    // Allocate the raster surface and render the tree into it at the chosen scale
+    let mut pixmap = tiny_skia::Pixmap::new(pixmap_size.width(), pixmap_size.height())
+        .context("failed to allocate pixmap")?;
+    let render_transform = tiny_skia::Transform::from_scale(STICKER_RENDER_SCALE, STICKER_RENDER_SCALE);
+    resvg::render(&tree, render_transform, &mut pixmap.as_mut());
 
-    let datetime = match DateTime::<Utc>::from_timestamp(commit_info.ts, 0) {
-        Some(dt) => dt,
-        None => return Ok(None),
-    };
+    // Encode the populated pixmap into PNG bytes
+    let png = pixmap.encode_png().context("failed to encode pixmap as png")?;
 
-    let formatted_date = datetime.format("%Y-%m-%d").to_string();
-    let sha = commit_info
-        .sha
-        .map(|s| s.chars().take(7).collect())
-        .unwrap_or_default();
+    Ok(png)
+}
 
-    Ok(Some((formatted_date, sha)))
+/// Log an error and convert it into an internal server error response.
+fn internal_error(error: impl std::fmt::Debug, message: &str) -> StatusCode {
+    error!(?error, "{}", message);
+    StatusCode::INTERNAL_SERVER_ERROR
 }

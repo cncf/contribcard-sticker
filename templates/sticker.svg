@@ -122,7 +122,7 @@ xmlns="http://www.w3.org/2000/svg">
 
   <!-- QR code -->
   <g transform="translate(19 63) scale(0.24)">
-    {{ qrcode|safe }}
+    {{ qr_code|safe }}
   </g>
   <!-- End QR code -->
 
@@ -140,9 +140,9 @@ xmlns="http://www.w3.org/2000/svg">
   <g transform="translate(91 114)">
     <g transform="translate(0 0)">
       <text x="0" y="0" class="symbol">#</text>
-      <text x="11" y="0" class="content">{{first_commit_sha}}</text>
+      <text x="11" y="0" class="content">{{ first_commit.short_sha() }}</text>
       <text x="77" y="-1" class="symbol">@</text>
-      <text x="88" y="0" class="content">{{first_commit_date}}</text>
+      <text x="88" y="0" class="content">{{ first_commit.formatted_date() }}</text>
     </g>
   </g>
   <!-- End first commit -->
