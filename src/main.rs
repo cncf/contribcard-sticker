@@ -7,26 +7,21 @@ use askama::Template;
 use axum::{
     Router,
     extract::Path,
-    http::{StatusCode, header},
+    http::{StatusCode, Uri, header},
     response::IntoResponse,
     routing::get,
 };
 use chrono::{DateTime, Utc};
 use clap::Parser;
 use qrcode::render::svg;
+use reqwest::header::CONTENT_TYPE;
 use resvg::tiny_skia;
+use rust_embed::Embed;
 use serde::Deserialize;
 use tokio::{net::TcpListener, signal};
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 use usvg::{Options, Tree, fontdb};
-
-/// Font database shared across requests.
-static FONT_DB: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
-    let mut db = fontdb::Database::new();
-    db.load_system_fonts();
-    Arc::new(db)
-});
 
 /// Default server listening address.
 const DEFAULT_SERVER_ADDR: &str = "0.0.0.0:9000";
@@ -45,44 +40,12 @@ struct Cli {
     listen_addr: String,
 }
 
-/// Contribcard API response data.
-#[derive(Debug, Deserialize)]
-struct ContribcardData {
-    first_commit: Option<FirstCommit>,
-}
-
-/// Information about the user's first commit
-#[derive(Debug, Deserialize)]
-struct FirstCommit {
-    sha: Option<String>,
-    ts: i64,
-}
-
-/// Sticker SVG template.
-#[derive(Debug, Clone, Template)]
-#[template(path = "sticker.svg")]
-struct Sticker<'a> {
-    first_commit: &'a FirstCommit,
-    qr_code: &'a str,
-    username: &'a str,
-}
-
-impl FirstCommit {
-    /// Format the commit timestamp as YYYY-MM-DD for sticker output.
-    fn formatted_date(&self) -> String {
-        DateTime::<Utc>::from_timestamp(self.ts, 0)
-            .map(|datetime| datetime.format("%Y-%m-%d").to_string())
-            .unwrap_or_default()
-    }
-
-    /// Return the seven-character prefix of the commit SHA, if any.
-    fn short_sha(&self) -> String {
-        self.sha
-            .as_deref()
-            .map(|value| value.chars().take(7).collect())
-            .unwrap_or_default()
-    }
-}
+/// Static file embedder using rust-embed.
+///
+/// Embeds all files from the static directory into the binary.
+#[derive(Embed)]
+#[folder = "static"]
+struct StaticFile;
 
 /// Main entry point for the service.
 #[tokio::main]
@@ -101,7 +64,10 @@ async fn main() -> Result<()> {
         .init();
 
     // Setup and run the web server
-    let router = Router::new().route("/{username}", get(generate_sticker));
+    let router = Router::new()
+        .route("/", get(index))
+        .route("/static/{*file}", get(static_asset))
+        .route("/{username}", get(sticker));
     let listener = TcpListener::bind(&cli.listen_addr).await?;
     info!("server started · listening on: {}", cli.listen_addr);
     if let Err(err) = axum::serve(listener, router)
@@ -116,8 +82,61 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+/// Returns a future that completes when the program receives a shutdown signal.
+///
+/// Handles both ctrl+c and terminate signals for graceful shutdown.
+async fn shutdown_signal() {
+    // Setup ctrl+c signal handler.
+    let ctrl_c = async {
+        signal::ctrl_c()
+            .await
+            .expect("failed to install ctrl+c signal handler");
+    };
+
+    #[cfg(unix)]
+    // Setup terminate signal handler (Unix only).
+    let terminate = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect("failed to install terminate signal handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    // Wait for either ctrl+c or terminate signal.
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
+}
+
+// Handlers
+
+/// Handler for the root path, serving the embedded index page.
+async fn index() -> impl IntoResponse {
+    static_asset(Uri::from_static("/static/index.html")).await
+}
+
+/// Static file handler for embedded assets.
+async fn static_asset(uri: Uri) -> impl IntoResponse {
+    // Extract file path from URI
+    let path = uri.path().trim_start_matches("/static/");
+
+    // Get file content and return it (if available)
+    match StaticFile::get(path) {
+        Some(file) => {
+            let mime = mime_guess::from_path(path).first_or_octet_stream();
+            let headers = [(CONTENT_TYPE, mime.as_ref())];
+            (headers, file.data).into_response()
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 /// Handler to generate the sticker PNG for a given username.
-async fn generate_sticker(Path(username): Path<String>) -> Result<impl IntoResponse, StatusCode> {
+async fn sticker(Path(username): Path<String>) -> Result<impl IntoResponse, StatusCode> {
     // Get user's first commit info from contribcard API
     let Some(first_commit) = get_first_commit(&username)
         .await
@@ -146,6 +165,8 @@ async fn generate_sticker(Path(username): Path<String>) -> Result<impl IntoRespo
 
     Ok((StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], sticker_png))
 }
+
+// Utility functions
 
 /// Fetch the first commit information for a given username from the
 /// contribcard API.
@@ -229,32 +250,50 @@ fn internal_error(err: impl std::fmt::Debug, message: &str) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
 }
 
-/// Returns a future that completes when the program receives a shutdown signal.
-///
-/// Handles both ctrl+c and terminate signals for graceful shutdown.
-async fn shutdown_signal() {
-    // Setup ctrl+c signal handler.
-    let ctrl_c = async {
-        signal::ctrl_c()
-            .await
-            .expect("failed to install ctrl+c signal handler");
-    };
+// Template and data structures
 
-    #[cfg(unix)]
-    // Setup terminate signal handler (Unix only).
-    let terminate = async {
-        signal::unix::signal(signal::unix::SignalKind::terminate())
-            .expect("failed to install terminate signal handler")
-            .recv()
-            .await;
-    };
+/// Sticker SVG template.
+#[derive(Debug, Clone, Template)]
+#[template(path = "sticker.svg")]
+struct Sticker<'a> {
+    first_commit: &'a FirstCommit,
+    qr_code: &'a str,
+    username: &'a str,
+}
 
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
+/// Contribcard API response data.
+#[derive(Debug, Deserialize)]
+struct ContribcardData {
+    first_commit: Option<FirstCommit>,
+}
 
-    // Wait for either ctrl+c or terminate signal.
-    tokio::select! {
-        () = ctrl_c => {},
-        () = terminate => {},
+/// Information about the user's first commit
+#[derive(Debug, Deserialize)]
+struct FirstCommit {
+    sha: Option<String>,
+    ts: i64,
+}
+
+impl FirstCommit {
+    /// Format the commit timestamp as YYYY-MM-DD for sticker output.
+    fn formatted_date(&self) -> String {
+        DateTime::<Utc>::from_timestamp(self.ts, 0)
+            .map(|datetime| datetime.format("%Y-%m-%d").to_string())
+            .unwrap_or_default()
+    }
+
+    /// Return the seven-character prefix of the commit SHA, if any.
+    fn short_sha(&self) -> String {
+        self.sha
+            .as_deref()
+            .map(|value| value.chars().take(7).collect())
+            .unwrap_or_default()
     }
 }
+
+/// Font database shared across requests.
+static FONT_DB: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
+    let mut db = fontdb::Database::new();
+    db.load_system_fonts();
+    Arc::new(db)
+});
