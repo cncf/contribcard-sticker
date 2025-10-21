@@ -16,7 +16,7 @@ use clap::Parser;
 use qrcode::render::svg;
 use resvg::tiny_skia;
 use serde::Deserialize;
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, signal};
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 use usvg::{Options, Tree, fontdb};
@@ -28,11 +28,11 @@ static FONT_DB: LazyLock<Arc<fontdb::Database>> = LazyLock::new(|| {
     Arc::new(db)
 });
 
-/// Minimum QR code dimension (in px) that keeps the code legible on the sticker.
-const QR_CODE_MIN_DIMENSION_PX: u32 = 250;
-
 /// Default server listening address.
 const DEFAULT_SERVER_ADDR: &str = "0.0.0.0:9000";
+
+/// Minimum QR code dimension (in px) that keeps the code legible on the sticker.
+const QR_CODE_MIN_DIMENSION_PX: u32 = 250;
 
 /// Scale factor chosen to hit the sticker's target print resolution.
 const STICKER_RENDER_SCALE: f32 = 3.125;
@@ -104,7 +104,14 @@ async fn main() -> Result<()> {
     let router = Router::new().route("/{username}", get(generate_sticker));
     let listener = TcpListener::bind(&cli.listen_addr).await?;
     info!("server started · listening on: {}", cli.listen_addr);
-    axum::serve(listener, router).await?;
+    if let Err(err) = axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+    {
+        error!(?err, "server error");
+        return Err(err.into());
+    }
+    info!("server stopped");
 
     Ok(())
 }
@@ -114,13 +121,14 @@ async fn generate_sticker(Path(username): Path<String>) -> Result<impl IntoRespo
     // Get user's first commit info from contribcard API
     let Some(first_commit) = get_first_commit(&username)
         .await
-        .map_err(|e| internal_error(e, "failed to fetch first commit data"))?
+        .map_err(|err| internal_error(err, "failed to fetch first commit data"))?
     else {
         return Err(StatusCode::NOT_FOUND);
     };
 
     // Generate QR code with link to user's Contribcard page
-    let qr_code = generate_qr_code(&username).map_err(|e| internal_error(e, "failed to generate qr code"))?;
+    let qr_code =
+        generate_qr_code(&username).map_err(|err| internal_error(err, "failed to generate qr code"))?;
 
     // Render sticker SVG
     let sticker = Sticker {
@@ -130,11 +138,11 @@ async fn generate_sticker(Path(username): Path<String>) -> Result<impl IntoRespo
     };
     let sticker_svg = sticker
         .render()
-        .map_err(|e| internal_error(e, "failed to render sticker svg"))?;
+        .map_err(|err| internal_error(err, "failed to render sticker svg"))?;
 
     // Convert sticker SVG to PNG
-    let sticker_png =
-        render_png_from_svg(&sticker_svg).map_err(|e| internal_error(e, "failed to render sticker png"))?;
+    let sticker_png = render_png_from_svg(&sticker_svg)
+        .map_err(|err| internal_error(err, "failed to render sticker png"))?;
 
     Ok((StatusCode::OK, [(header::CONTENT_TYPE, "image/png")], sticker_png))
 }
@@ -216,7 +224,37 @@ fn render_png_from_svg(svg_data: &str) -> Result<Vec<u8>> {
 }
 
 /// Log an error and convert it into an internal server error response.
-fn internal_error(error: impl std::fmt::Debug, message: &str) -> StatusCode {
-    error!(?error, "{}", message);
+fn internal_error(err: impl std::fmt::Debug, message: &str) -> StatusCode {
+    error!(?err, "{}", message);
     StatusCode::INTERNAL_SERVER_ERROR
+}
+
+/// Returns a future that completes when the program receives a shutdown signal.
+///
+/// Handles both ctrl+c and terminate signals for graceful shutdown.
+async fn shutdown_signal() {
+    // Setup ctrl+c signal handler.
+    let ctrl_c = async {
+        signal::ctrl_c()
+            .await
+            .expect("failed to install ctrl+c signal handler");
+    };
+
+    #[cfg(unix)]
+    // Setup terminate signal handler (Unix only).
+    let terminate = async {
+        signal::unix::signal(signal::unix::SignalKind::terminate())
+            .expect("failed to install terminate signal handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    // Wait for either ctrl+c or terminate signal.
+    tokio::select! {
+        () = ctrl_c => {},
+        () = terminate => {},
+    }
 }
