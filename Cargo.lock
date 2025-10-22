@@ -439,6 +439,7 @@ dependencies = [
  "clap",
  "fontdb",
  "mime_guess",
+ "png",
  "qrcode",
  "reqwest",
  "resvg",

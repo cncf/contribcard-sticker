@@ -1,6 +1,7 @@
 #![warn(clippy::all, clippy::pedantic)]
 
 use std::{
+    io::BufWriter,
     sync::{Arc, LazyLock},
     time::Duration,
 };
@@ -31,6 +32,9 @@ const DEFAULT_SERVER_ADDR: &str = "0.0.0.0:9000";
 
 /// Minimum QR code dimension (in px) that keeps the code legible on the sticker.
 const QR_CODE_MIN_DIMENSION_PX: u32 = 250;
+
+/// Target print resolution in dots per inch.
+const STICKER_DPI: u32 = 300;
 
 /// Scale factor chosen to hit the sticker's target print resolution.
 const STICKER_RENDER_SCALE: f32 = 3.125;
@@ -210,7 +214,7 @@ fn generate_qr_code(username: &str) -> Result<String> {
     // Generate QR code SVG
     let url = format!("https://contribcard.cncf.io/{username}");
     let code = qrcode::QrCode::new(url.as_bytes())?;
-    let svg = code
+    let qr_code_svg = code
         .render()
         .min_dimensions(QR_CODE_MIN_DIMENSION_PX, QR_CODE_MIN_DIMENSION_PX)
         .dark_color(svg::Color("#000000"))
@@ -218,12 +222,12 @@ fn generate_qr_code(username: &str) -> Result<String> {
         .build();
 
     // Remove XML declaration for cleaner embedding
-    let svg = svg
+    let qr_code_svg = qr_code_svg
         .strip_prefix("<?xml version=\"1.0\" standalone=\"yes\"?>")
-        .unwrap_or(&svg)
+        .unwrap_or(&qr_code_svg)
         .to_string();
 
-    Ok(svg)
+    Ok(qr_code_svg)
 }
 
 /// Render sticker SVG into PNG.
@@ -248,10 +252,49 @@ fn render_png_from_svg(svg_data: &str) -> Result<Vec<u8>> {
     let render_transform = tiny_skia::Transform::from_scale(STICKER_RENDER_SCALE, STICKER_RENDER_SCALE);
     resvg::render(&tree, render_transform, &mut pixmap.as_mut());
 
-    // Encode the populated pixmap into PNG bytes
-    let png = pixmap.encode_png().context("failed to encode pixmap as png")?;
+    // Encode the pixmap into PNG embedding DPI metadata
+    let png_data = encode_png_with_dpi(&pixmap, STICKER_DPI)?;
 
-    Ok(png)
+    Ok(png_data)
+}
+
+/// Encode a pixmap to PNG with explicit DPI metadata in the pHYs chunk.
+fn encode_png_with_dpi(pixmap: &tiny_skia::Pixmap, dpi: u32) -> Result<Vec<u8>> {
+    // Convert DPI to pixels per meter (PNG pHYs chunk uses meters as the unit)
+    // 1 inch = 0.0254 meters, so pixels/meter = pixels/inch × (1/0.0254)
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let pixels_per_meter = (f64::from(dpi) * (1.0 / 0.0254)).round() as u32;
+
+    // Create in-memory buffer for PNG output
+    let mut png_data = Vec::new();
+    let writer = BufWriter::new(&mut png_data);
+
+    // Configure PNG encoder with pixmap dimensions
+    let mut encoder = png::Encoder::new(writer, pixmap.width(), pixmap.height());
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+
+    // Write PNG header and get writer
+    let mut writer = encoder.write_header().context("failed to write png header")?;
+
+    // Write pHYs chunk with DPI metadata
+    // Format: 4 bytes X-PPM + 4 bytes Y-PPM + 1 byte unit (all big-endian)
+    let mut phys_data = Vec::with_capacity(9);
+    phys_data.extend_from_slice(&pixels_per_meter.to_be_bytes()); // X pixels per meter
+    phys_data.extend_from_slice(&pixels_per_meter.to_be_bytes()); // Y pixels per meter
+    phys_data.push(1); // Unit: 1 = meters
+    writer
+        .write_chunk(png::chunk::pHYs, &phys_data)
+        .context("failed to write phys chunk")?;
+
+    // Write image data (pixmap stores data as RGBA)
+    writer
+        .write_image_data(pixmap.data())
+        .context("failed to write image data")?;
+
+    // Finish writing and return the PNG bytes
+    drop(writer);
+    Ok(png_data)
 }
 
 /// Log an error and convert it into an internal server error response.
