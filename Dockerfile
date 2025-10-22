@@ -1,6 +1,6 @@
 # Build
 FROM rust:1-alpine3.22 AS builder
-RUN apk --no-cache add musl-dev perl make openssl-dev
+RUN apk --no-cache add musl-dev perl make libconfig-dev openssl-dev
 WORKDIR /contribcard-sticker
 COPY src src
 COPY static static
