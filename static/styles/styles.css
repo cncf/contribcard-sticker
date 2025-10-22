@@ -532,20 +532,30 @@ button:not(:disabled),
 }
 
 @media print {
-    body * { visibility: hidden !important; }
-    #stickerImageToPrint {
-      visibility: visible !important;
-      position: fixed;
-      inset: 0;       /* fill page */
-      margin: auto;
-      max-width: 100%;
-      max-height: 100%;
-    }
-    @page {
-      size: 3in 1.5in;   /* width height */
-      margin: 0;         /* edge-to-edge if the printer allows it */
-    }
+  html,
+  body {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background-color: var(--white) !important;
+    background-image: none !important;
   }
+  body * {
+    visibility: hidden !important;
+  }
+  #stickerImageToPrint {
+    visibility: visible !important;
+    position: static !important;
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  @page {
+    size: 3in 1.5in;   /* width height */
+    margin: 0;         /* edge-to-edge if the printer allows it */
+  }
+}
 
 @media screen and (max-width: 640px) {
   .modalBody {
