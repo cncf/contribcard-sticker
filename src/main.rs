@@ -31,7 +31,7 @@ use usvg::{Options, Tree, fontdb};
 const DEFAULT_SERVER_ADDR: &str = "0.0.0.0:9000";
 
 /// Minimum QR code dimension (in px) that keeps the code legible on the sticker.
-const QR_CODE_MIN_DIMENSION_PX: u32 = 250;
+const QR_CODE_MIN_DIMENSION_PX: u32 = 62;
 
 /// Target print resolution in dots per inch.
 const STICKER_DPI: u32 = 300;
