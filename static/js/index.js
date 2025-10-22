@@ -10,6 +10,7 @@ const searchIcon = document.querySelector('.searchIcon');
 let errorClearTimerId;
 let lastContributor = '';
 
+// Fetch the sticker image URL for a given username.
 const searchContributor = async (username) => {
   const trimmed = username.trim();
   if (!trimmed) {
@@ -38,6 +39,7 @@ const searchContributor = async (username) => {
   return { imageSrc };
 };
 
+// Disable inputs and show spinner while a search request is in flight.
 const startSearchLoading = () => {
   if (searchIcon) {
     searchIcon.classList.add('is-loading');
@@ -50,6 +52,7 @@ const startSearchLoading = () => {
   }
 };
 
+// Restore input interactivity after the search request completes.
 const endSearchLoading = () => {
   if (searchIcon) {
     searchIcon.classList.remove('is-loading');
@@ -62,6 +65,7 @@ const endSearchLoading = () => {
   }
 };
 
+// Ensure the sticker image loads before showing the modal.
 const preloadImage = (imageSrc, username) =>
   new Promise((resolve, reject) => {
     const testImage = new Image();
@@ -72,6 +76,7 @@ const preloadImage = (imageSrc, username) =>
     testImage.src = imageSrc;
   });
 
+// Display the success modal with the contributor sticker.
 const openModal = (imageSrc) => {
   modalImage.src = imageSrc;
   if (lastContributor && lastContributor.length > 0) {
@@ -83,11 +88,13 @@ const openModal = (imageSrc) => {
   modal.setAttribute('aria-hidden', 'false');
 };
 
+// Hide the success modal when user dismisses it.
 const closeModal = () => {
   modal.classList.remove('is-visible');
   modal.setAttribute('aria-hidden', 'true');
 };
 
+// Surface an error message to users and auto-clear it after a delay.
 const showError = (message) => {
   window.clearTimeout(errorClearTimerId);
   searchError.textContent = message;
@@ -98,6 +105,7 @@ const showError = (message) => {
   }, 10000);
 };
 
+// Remove any visible error messaging and cancel pending timers.
 const clearError = () => {
   window.clearTimeout(errorClearTimerId);
   errorClearTimerId = undefined;
@@ -105,10 +113,12 @@ const clearError = () => {
   searchError.classList.remove('is-visible');
 };
 
+// Trigger the print dialog for the current page.
 const printSticker = () => {
   window.print();
 };
 
+// Download the sticker image.
 const saveSticker = async (imageSrc) => {
   const target = imageSrc || '/static/images/sticker.svg';
   let response;
@@ -135,6 +145,7 @@ const saveSticker = async (imageSrc) => {
   window.URL.revokeObjectURL(downloadUrl);
 };
 
+// Coordinate the full search workflow and handle success or failure.
 const startSearch = () => {
   if (searchIcon && searchIcon.classList.contains('is-loading')) {
     return;
