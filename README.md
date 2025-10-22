@@ -1,11 +1,11 @@
 # ContribCard Sticker
 
-**ContribCard Sticker** is a web service that generates stickers images from contributors cards (<https://contribcard.cncf.io>).
-
-![Sample sticker](docs/sticker1.png?raw=true)
+**ContribCard Sticker** is a web service that generates stickers images from [contributors cards](https://contribcard.cncf.io).
 
 > [!WARNING]
 > This project is currently in the early stages of development and is in beta.
+
+![Sample sticker](docs/sticker1.png?raw=true)
 
 ## Contributing
 
