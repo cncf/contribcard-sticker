@@ -5,17 +5,16 @@ on:
     branches:
       - main
 
-env:
-  OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
-  OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
-  OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
-  OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
-  OCI_CLI_REGION: ${{ secrets.OCI_CLI_REGION }}
-
 jobs:
   build-contribcard-sticker-image:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+      OCI_CLI_REGION: ${{ secrets.OCI_CLI_REGION }}
+      OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+      OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -24,17 +23,17 @@ jobs:
         uses: oracle-actions/login-ocir@v1.3.0
         id: login-ocir
         with:
-          auth_token: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+          auth_token: ${{ secrets.OCI_AUTH_TOKEN }}
 
       - name: Get OCIR repository
         uses: oracle-actions/get-ocir-repository@v1.3.0
         id: get-ocir-repository
         with:
           name: contribcard/sticker
-          compartment: ${{ secrets.OCI_CLI_TENANCY }}
+          compartment: ${{ secrets.OCI_COMPARTMENT_OCID }}
 
       - name: Build and push Docker image
         run: |
           IMAGE_TAG="${{ steps.get-ocir-repository.outputs.repo_path }}:${{ github.sha }}"
-          docker build -t "${IMAGE_TAG}" .
-          docker push "${IMAGE_TAG}"
+          docker build -t ${IMAGE_TAG} .
+          docker push ${IMAGE_TAG}
