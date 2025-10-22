@@ -3,7 +3,8 @@ const searchError = document.getElementById('searchError');
 const modal = document.getElementById('successModal');
 const modalImage = modal.querySelector('.modalImage');
 const closeModalButton = modal.querySelector('.modalClose');
-const printButton = modal.querySelector('.modalAction');
+const printButton = modal.querySelector('.modalActionPrint');
+const saveButton = modal.querySelector('.modalActionSave');
 const searchIcon = document.querySelector('.searchIcon');
 let errorClearTimerId;
 
@@ -96,6 +97,33 @@ const printSticker = (imageSrc) => {
   window.open(url.toString(), '_blank', 'noopener');
 };
 
+const saveSticker = async (imageSrc) => {
+  const target = imageSrc || '/static/images/sticker.svg';
+  let response;
+  try {
+    response = await fetch(target);
+  } catch (error) {
+    throw { message: 'We could not save the sticker. Try again.' };
+  }
+
+  if (!response.ok) {
+    throw { message: 'We could not save the sticker. Try again.' };
+  }
+
+  const blob = await response.blob();
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const url = new URL(target, window.location.href);
+  const filename =
+    url.pathname.split('/').filter(Boolean).pop() || 'contribcard-sticker.svg';
+  const anchor = document.createElement('a');
+  anchor.href = downloadUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.URL.revokeObjectURL(downloadUrl);
+};
+
 usernameInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter') {
     return;
@@ -136,7 +164,17 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-printButton.addEventListener('click', () => {
-  closeModal();
-  printSticker(modalImage.src);
-});
+if (printButton) {
+  printButton.addEventListener('click', () => {
+    closeModal();
+    printSticker(modalImage.src);
+  });
+}
+
+if (saveButton) {
+  saveButton.addEventListener('click', () => {
+    saveSticker(modalImage.src).catch((error) => {
+      showError(error && error.message ? error.message : 'Something went wrong.');
+    });
+  });
+}

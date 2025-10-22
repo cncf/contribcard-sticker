@@ -14,7 +14,7 @@
           <div class="d-flex flex-column flex-grow-1 mx-3 mx-md-5">
             <div class="d-flex flex-column flex-grow-1 position-relative align-items-center justify-content-center">
                 <div class="title">CNCF sticker</div>
-                <div class="mb-4 subtitle">Get the sticker for your first contribution</div>
+                <div class="mb-4 subtitle">Get the sticker for your first commit</div>
                 <div class="position-relative">
                   <div class="d-flex align-items-center overflow-hidden lh-base bg-white searchBar">
                     <input
@@ -61,16 +61,28 @@
             alt="Sticker preview"
             class="modalImage"
           />
-          <button type="button" class="modalAction transition-all mt-2">
-            <span class="modalActionIcon" aria-hidden="true">
-              <img
-                src="/static/images/print.svg"
-                alt=""
-                class="modalActionIconImage"
-              />
-            </span>
-            Print
-          </button>
+          <div class="modalActions">
+            <button type="button" class="modalAction modalActionSave transition-all">
+              <span class="modalActionIcon" aria-hidden="true">
+                <img
+                  src="/static/images/save.svg"
+                  alt=""
+                  class="modalActionIconImage"
+                />
+              </span>
+              Save
+            </button>
+            <button type="button" class="modalAction modalActionPrint transition-all">
+              <span class="modalActionIcon" aria-hidden="true">
+                <img
+                  src="/static/images/print.svg"
+                  alt=""
+                  class="modalActionIconImage"
+                />
+              </span>
+              Print
+            </button>
+          </div>
         </div>
       </div>
     </div>

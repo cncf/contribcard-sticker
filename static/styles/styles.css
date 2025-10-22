@@ -347,7 +347,7 @@ button:not(:disabled),
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.35);
+  background-color: rgba(0, 0, 0, 0.75);
   padding: clamp(1rem, 4vw, 3rem);
   opacity: 0;
   pointer-events: none;
@@ -409,22 +409,38 @@ button:not(:disabled),
   display: block;
 }
 
+.modalActions {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  margin-top: 2rem;
+}
+
 .modalAction {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  gap: 0.75rem;
+  flex: 1 1 240px;
+  max-width: 320px;
   border: none;
   background-color: var(--color-1);
   color: var(--white);
-  font-weight: 600;
-  padding: 0.75rem 1.75rem;
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 1rem 2.75rem;
   border-radius: 999px;
-  box-shadow: 0 5px 10px rgb(0, 0, 0);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .modalAction:hover,
 .modalAction:focus-visible {
   background-color: #0064c6;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.4);
 }
 
 .modalActionIcon {
@@ -439,6 +455,19 @@ button:not(:disabled),
   display: block;
 }
 
+.modalActionSave {
+  background-color: var(--white);
+  color: var(--color-1);
+  border: 2px solid var(--color-1);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+}
+
+.modalActionSave:hover,
+.modalActionSave:focus-visible {
+  background-color: rgba(255, 255, 255, 0.9);
+  color: var(--color-1);
+}
+
 @media screen and (max-width: 640px) {
   .modalBody {
     gap: 1.25rem;
@@ -449,8 +478,13 @@ button:not(:disabled),
   }
 
   .modalAction {
-    width: 100%;
+    flex: 1 1 100%;
     justify-content: center;
+  }
+
+  .modalActions {
+    gap: 1rem;
+    margin-top: 1.5rem;
   }
 }
 
