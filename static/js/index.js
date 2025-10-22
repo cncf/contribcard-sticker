@@ -4,27 +4,63 @@ const modal = document.getElementById('successModal');
 const modalImage = modal.querySelector('.modalImage');
 const closeModalButton = modal.querySelector('.modalClose');
 const printButton = modal.querySelector('.modalAction');
+const searchIcon = document.querySelector('.searchIcon');
 let errorClearTimerId;
 
-const mockLookupUser = (username) =>
+const lookupUser = async (username) => {
+  const trimmed = username.trim();
+  if (!trimmed) {
+    throw { message: 'Enter a username to continue.' };
+  }
+
+  const encoded = encodeURIComponent(trimmed);
+  let response;
+  try {
+    response = await fetch(`/${encoded}`);
+  } catch (error) {
+    throw { message: 'Something went wrong.' };
+  }
+
+  if (response.status === 404) {
+    throw { message: 'We could not find that user. Try another one.' };
+  }
+
+  if (!response.ok) {
+    throw { message: 'Something went wrong.' };
+  }
+
+  const imageSrc = await response.url;
+
+  return { imageSrc };
+};
+
+const startLookupLoading = () => {
+  if (searchIcon) {
+    searchIcon.classList.add('is-loading');
+  }
+  usernameInput.setAttribute('aria-busy', 'true');
+  usernameInput.setAttribute('disabled', 'true');
+};
+
+const stopLookupLoading = () => {
+  if (searchIcon) {
+    searchIcon.classList.remove('is-loading');
+  }
+  usernameInput.removeAttribute('aria-busy');
+  usernameInput.removeAttribute('disabled');
+};
+
+const preloadImage = (imageSrc) =>
   new Promise((resolve, reject) => {
-    const trimmed = username.trim();
-    window.clearTimeout(mockLookupUser.timer);
-    mockLookupUser.timer = window.setTimeout(() => {
-      if (!trimmed) {
-        reject({ message: 'Enter a username to continue.' });
-        return;
-      }
-      if (trimmed.toLowerCase() === 'fail') {
-        reject({ message: 'We could not find that user. Try another one.' });
-        return;
-      }
-      resolve({ imageSrc: './public/images/sticker.svg' });
-    }, 250);
+    const testImage = new Image();
+    testImage.onload = () => resolve(imageSrc);
+    testImage.onerror = () =>
+      reject({ message: 'We could not load the sticker image. Try again.' });
+    testImage.src = imageSrc;
   });
 
-const openModal = (data) => {
-  modalImage.src = data.imageSrc;
+const openModal = (imageSrc) => {
+  modalImage.src = imageSrc;
   modal.classList.add('is-visible');
   modal.setAttribute('aria-hidden', 'false');
   usernameInput.value = '';
@@ -54,8 +90,8 @@ const clearError = () => {
 };
 
 const printSticker = (imageSrc) => {
-  const target = imageSrc || './public/images/sticker.svg';
-  const url = new URL('./sticker.html', window.location.href);
+  const target = imageSrc || '/static/images/sticker.svg';
+  const url = new URL('/sticker.html', window.location.href);
   url.searchParams.set('image', target);
   window.open(url.toString(), '_blank', 'noopener');
 };
@@ -65,12 +101,19 @@ usernameInput.addEventListener('keydown', (event) => {
     return;
   }
   event.preventDefault();
+  if (searchIcon && searchIcon.classList.contains('is-loading')) {
+    return;
+  }
   clearError();
-  mockLookupUser(usernameInput.value)
-    .then((data) => {
-      openModal(data);
+  startLookupLoading();
+  lookupUser(usernameInput.value)
+    .then((data) => preloadImage(data.imageSrc))
+    .then((imageSrc) => {
+      stopLookupLoading();
+      openModal(imageSrc);
     })
     .catch((error) => {
+      stopLookupLoading();
       showError(error && error.message ? error.message : 'Something went wrong.');
     });
 });
