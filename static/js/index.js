@@ -8,8 +8,9 @@ const saveButton = modal.querySelector('.modalActionSave');
 const searchButton = document.querySelector('.searchButton');
 const searchIcon = document.querySelector('.searchIcon');
 let errorClearTimerId;
+let lastContributor = '';
 
-const lookupUser = async (username) => {
+const searchContributor = async (username) => {
   const trimmed = username.trim();
   if (!trimmed) {
     throw { message: 'Enter a username to continue.' };
@@ -31,12 +32,13 @@ const lookupUser = async (username) => {
     throw { message: 'Something went wrong.' };
   }
 
+  lastContributor = trimmed;
   const imageSrc = await response.url;
 
   return { imageSrc };
 };
 
-const startLookupLoading = () => {
+const startSearchLoading = () => {
   if (searchIcon) {
     searchIcon.classList.add('is-loading');
   }
@@ -48,7 +50,7 @@ const startLookupLoading = () => {
   }
 };
 
-const stopLookupLoading = () => {
+const endSearchLoading = () => {
   if (searchIcon) {
     searchIcon.classList.remove('is-loading');
   }
@@ -60,9 +62,10 @@ const stopLookupLoading = () => {
   }
 };
 
-const preloadImage = (imageSrc) =>
+const preloadImage = (imageSrc, username) =>
   new Promise((resolve, reject) => {
     const testImage = new Image();
+    testImage.dataset.username = username;
     testImage.onload = () => resolve(imageSrc);
     testImage.onerror = () =>
       reject({ message: 'We could not load the sticker image. Try again.' });
@@ -71,9 +74,13 @@ const preloadImage = (imageSrc) =>
 
 const openModal = (imageSrc) => {
   modalImage.src = imageSrc;
+  if (lastContributor && lastContributor.length > 0) {
+    modalImage.dataset.username = lastContributor;
+  } else {
+    delete modalImage.dataset.username;
+  }
   modal.classList.add('is-visible');
   modal.setAttribute('aria-hidden', 'false');
-  usernameInput.value = '';
 };
 
 const closeModal = () => {
@@ -85,7 +92,6 @@ const showError = (message) => {
   window.clearTimeout(errorClearTimerId);
   searchError.textContent = message;
   searchError.classList.add('is-visible');
-  usernameInput.value = '';
   document.activeElement.blur();
   errorClearTimerId = window.setTimeout(() => {
     clearError();
@@ -118,9 +124,8 @@ const saveSticker = async (imageSrc) => {
 
   const blob = await response.blob();
   const downloadUrl = window.URL.createObjectURL(blob);
-  const url = new URL(target, window.location.href);
-  const filename =
-    url.pathname.split('/').filter(Boolean).pop() || 'contribcard-sticker.svg';
+  const dataUsername = modalImage.dataset.username;
+  const filename = `${dataUsername && dataUsername.length > 0 ? dataUsername : 'contribcard-sticker'}.png`;
   const anchor = document.createElement('a');
   anchor.href = downloadUrl;
   anchor.download = filename;
@@ -130,20 +135,20 @@ const saveSticker = async (imageSrc) => {
   window.URL.revokeObjectURL(downloadUrl);
 };
 
-const performLookup = () => {
+const startSearch = () => {
   if (searchIcon && searchIcon.classList.contains('is-loading')) {
     return;
   }
   clearError();
-  startLookupLoading();
-  lookupUser(usernameInput.value)
-    .then((data) => preloadImage(data.imageSrc))
+  startSearchLoading();
+  searchContributor(usernameInput.value)
+    .then((data) => preloadImage(data.imageSrc, usernameInput.value))
     .then((imageSrc) => {
-      stopLookupLoading();
+      endSearchLoading();
       openModal(imageSrc);
     })
     .catch((error) => {
-      stopLookupLoading();
+      endSearchLoading();
       showError(error && error.message ? error.message : 'Something went wrong.');
     });
 };
@@ -153,7 +158,7 @@ usernameInput.addEventListener('keydown', (event) => {
     return;
   }
   event.preventDefault();
-  performLookup();
+  startSearch();
 });
 
 usernameInput.addEventListener('focus', () => {
@@ -190,6 +195,6 @@ if (saveButton) {
 
 if (searchButton) {
   searchButton.addEventListener('click', () => {
-    performLookup();
+    startSearch();
   });
 }
