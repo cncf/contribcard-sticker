@@ -5,6 +5,7 @@ const modalImage = modal.querySelector('.modalImage');
 const closeModalButton = modal.querySelector('.modalClose');
 const printButton = modal.querySelector('.modalActionPrint');
 const saveButton = modal.querySelector('.modalActionSave');
+const searchButton = document.querySelector('.searchButton');
 const searchIcon = document.querySelector('.searchIcon');
 let errorClearTimerId;
 
@@ -41,6 +42,10 @@ const startLookupLoading = () => {
   }
   usernameInput.setAttribute('aria-busy', 'true');
   usernameInput.setAttribute('disabled', 'true');
+  if (searchButton) {
+    searchButton.setAttribute('disabled', 'true');
+    searchButton.setAttribute('aria-busy', 'true');
+  }
 };
 
 const stopLookupLoading = () => {
@@ -49,6 +54,10 @@ const stopLookupLoading = () => {
   }
   usernameInput.removeAttribute('aria-busy');
   usernameInput.removeAttribute('disabled');
+  if (searchButton) {
+    searchButton.removeAttribute('aria-busy');
+    searchButton.removeAttribute('disabled');
+  }
 };
 
 const preloadImage = (imageSrc) =>
@@ -90,11 +99,8 @@ const clearError = () => {
   searchError.classList.remove('is-visible');
 };
 
-const printSticker = (imageSrc) => {
-  const target = imageSrc || '/static/images/sticker.svg';
-  const url = new URL('/static/sticker.html', window.location.href);
-  url.searchParams.set('image', target);
-  window.open(url.toString(), '_blank', 'noopener');
+const printSticker = () => {
+  window.print();
 };
 
 const saveSticker = async (imageSrc) => {
@@ -124,11 +130,7 @@ const saveSticker = async (imageSrc) => {
   window.URL.revokeObjectURL(downloadUrl);
 };
 
-usernameInput.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter') {
-    return;
-  }
-  event.preventDefault();
+const performLookup = () => {
   if (searchIcon && searchIcon.classList.contains('is-loading')) {
     return;
   }
@@ -144,6 +146,14 @@ usernameInput.addEventListener('keydown', (event) => {
       stopLookupLoading();
       showError(error && error.message ? error.message : 'Something went wrong.');
     });
+};
+
+usernameInput.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') {
+    return;
+  }
+  event.preventDefault();
+  performLookup();
 });
 
 usernameInput.addEventListener('focus', () => {
@@ -166,8 +176,7 @@ document.addEventListener('keydown', (event) => {
 
 if (printButton) {
   printButton.addEventListener('click', () => {
-    closeModal();
-    printSticker(modalImage.src);
+    printSticker();
   });
 }
 
@@ -176,5 +185,11 @@ if (saveButton) {
     saveSticker(modalImage.src).catch((error) => {
       showError(error && error.message ? error.message : 'Something went wrong.');
     });
+  });
+}
+
+if (searchButton) {
+  searchButton.addEventListener('click', () => {
+    performLookup();
   });
 }

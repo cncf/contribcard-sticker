@@ -36,8 +36,19 @@
                     </div>
                   </div>
                     <div class="d-flex align-items-center justify-content-center mt-2 legend">
-                    Usernames are case sensitive, so enter them exactly as they appear on GitHub
+                    Usernames are case sensitive<span class="legend-extended">, so enter them exactly as they appear on GitHub</span>
                   </div>
+                  <button type="button" class="searchButton transition-all">
+                    <span class="searchButtonIcon" aria-hidden="true">
+                      <img
+                        src="/static/images/badge.svg"
+                        alt=""
+                        class="searchButtonIconImage"
+                        aria-hidden="true"
+                      />
+                    </span>
+                    Find your sticker
+                  </button>
                   <div class="errorMessage" id="searchError" role="alert" aria-live="polite"></div>
                 </div>
               </div>
@@ -57,6 +68,7 @@
       <div class="modalContent" role="dialog" aria-modal="true">
         <div class="modalBody">
           <img
+            id="stickerImageToPrint"
             src="/static/images/sticker.svg"
             alt="Sticker preview"
             class="modalImage"
