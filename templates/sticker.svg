@@ -130,7 +130,7 @@ xmlns="http://www.w3.org/2000/svg">
   <g transform="translate(91 87)">
     <g transform="translate(0 0)">
       <!-- User name -->
-      <text x="0" y="0" class="name">{{username}}</text>
+      <text x="0" y="0" class="name">{{ "{:.17}"|format(username) }}</text>
       <!-- End user name -->
     </g>
   </g>
