@@ -26,7 +26,7 @@ const searchContributor = async (username) => {
   }
 
   if (response.status === 404) {
-    throw { message: 'We could not find that user. Try another one.' };
+    throw { message: 'We could not find the first commit for the user provided.' };
   }
 
   if (!response.ok) {
@@ -90,6 +90,7 @@ const openModal = (imageSrc) => {
 
 // Hide the success modal when user dismisses it.
 const closeModal = () => {
+  usernameInput.value = '';
   modal.classList.remove('is-visible');
   modal.setAttribute('aria-hidden', 'true');
 };
