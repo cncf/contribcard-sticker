@@ -91,7 +91,7 @@ const clearError = () => {
 
 const printSticker = (imageSrc) => {
   const target = imageSrc || '/static/images/sticker.svg';
-  const url = new URL('/sticker.html', window.location.href);
+  const url = new URL('/static/sticker.html', window.location.href);
   url.searchParams.set('image', target);
   window.open(url.toString(), '_blank', 'noopener');
 };
