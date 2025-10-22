@@ -5,7 +5,7 @@ fill="none"
 xmlns="http://www.w3.org/2000/svg">
   <style type="text/css">
     text {
-      font-family: Menlo, monospace;
+      font-family: "MesloLGS Nerd Font Mono";
     }
 
     .title {
@@ -121,7 +121,7 @@ xmlns="http://www.w3.org/2000/svg">
   <!-- End separator -->
 
   <!-- QR code -->
-  <g transform="translate(19 63) scale(0.24)">
+  <g transform="translate(13 58)">
     {{ qr_code|safe }}
   </g>
   <!-- End QR code -->
