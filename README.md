@@ -5,7 +5,8 @@
 > [!WARNING]
 > This project is currently in the early stages of development and is in beta.
 
-![Sample sticker](docs/sticker1.png?raw=true)
+![Sticker 1](docs/sticker1.png?raw=true)
+![Sticker 2](docs/sticker2.png?raw=true)
 
 ## Contributing
 
