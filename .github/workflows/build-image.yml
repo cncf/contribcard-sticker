@@ -8,6 +8,7 @@ on:
 jobs:
   build-contribcard-sticker-image:
     if: github.ref == 'refs/heads/main'
+    environment: image-publishing
     runs-on: ubuntu-latest
     env:
       OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
